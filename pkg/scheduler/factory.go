@@ -169,6 +169,7 @@ func (c *Configurator) create() (*Scheduler, error) {
 		c.nodeInfoSnapshot,
 		extenders,
 		c.percentageOfNodesToScore,
+		false,
 	)
 
 	return &Scheduler{

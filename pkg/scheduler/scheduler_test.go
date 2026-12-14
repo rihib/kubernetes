@@ -828,6 +828,7 @@ func setupTestScheduler(queuedPodStore *clientcache.FIFO, scache internalcache.C
 		internalcache.NewEmptySnapshot(),
 		[]framework.Extender{},
 		schedulerapi.DefaultPercentageOfNodesToScore,
+		false,
 	)
 
 	errChan := make(chan error, 1)
@@ -1175,6 +1176,7 @@ func TestSchedulerBinding(t *testing.T) {
 				nil,
 				test.extenders,
 				0,
+				false,
 			)
 			sched := Scheduler{
 				Algorithm:      algo,

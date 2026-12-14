@@ -844,6 +844,7 @@ func TestGenericScheduler(t *testing.T) {
 				snapshot,
 				[]framework.Extender{},
 				schedulerapi.DefaultPercentageOfNodesToScore,
+				false,
 			)
 			informerFactory.Start(ctx.Done())
 			informerFactory.WaitForCacheSync(ctx.Done())
@@ -873,7 +874,7 @@ func makeScheduler(nodes []*v1.Node) *genericScheduler {
 		cache,
 		emptySnapshot,
 		nil,
-		schedulerapi.DefaultPercentageOfNodesToScore)
+		schedulerapi.DefaultPercentageOfNodesToScore, false)
 	cache.UpdateSnapshot(s.(*genericScheduler).nodeInfoSnapshot)
 	return s.(*genericScheduler)
 }
@@ -1162,7 +1163,7 @@ func TestZeroRequest(t *testing.T) {
 				nil,
 				emptySnapshot,
 				[]framework.Extender{},
-				schedulerapi.DefaultPercentageOfNodesToScore).(*genericScheduler)
+				schedulerapi.DefaultPercentageOfNodesToScore, false).(*genericScheduler)
 			scheduler.nodeInfoSnapshot = snapshot
 
 			ctx := context.Background()
