@@ -282,7 +282,7 @@ func TestGenericSchedulerWithExtenders(t *testing.T) {
 				cache,
 				emptySnapshot,
 				extenders,
-				schedulerapi.DefaultPercentageOfNodesToScore)
+				schedulerapi.DefaultPercentageOfNodesToScore, false)
 			podIgnored := &v1.Pod{}
 			result, err := scheduler.Schedule(context.Background(), fwk, framework.NewCycleState(), podIgnored)
 			if test.expectsErr {

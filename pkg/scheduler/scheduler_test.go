@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io/ioutil"
+	"math/rand"
 	"os"
 	"path"
 	"reflect"
@@ -202,6 +203,53 @@ func TestSchedulerCreation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSchedulerRandomTieBreak(t *testing.T) {
+	pickedNodes := func(t *testing.T, opts ...Option) map[string]int {
+		client := clientsetfake.NewSimpleClientset()
+		informerFactory := informers.NewSharedInformerFactory(client, 0)
+		eventBroadcaster := events.NewBroadcaster(&events.EventSinkImpl{Interface: client.EventsV1()})
+		stopCh := make(chan struct{})
+		defer close(stopCh)
+		sched, err := New(client, informerFactory, profile.NewRecorderFactory(eventBroadcaster), stopCh, opts...)
+		if err != nil {
+			t.Fatalf("Failed to create scheduler: %v", err)
+		}
+		for _, name := range []string{"node-b", "node-c", "node-a"} {
+			sched.SchedulerCache.AddNode(&v1.Node{
+				ObjectMeta: metav1.ObjectMeta{Name: name},
+				Status: v1.NodeStatus{Allocatable: v1.ResourceList{
+					v1.ResourceCPU:  resource.MustParse("4"),
+					v1.ResourcePods: resource.MustParse("10"),
+				}},
+			})
+		}
+		pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod", Namespace: "default", UID: types.UID("pod")}}
+		rand.Seed(1)
+		picked := map[string]int{}
+		for i := 0; i < 100; i++ {
+			result, err := sched.Algorithm.Schedule(context.Background(), sched.Profiles[v1.DefaultSchedulerName], framework.NewCycleState(), pod)
+			if err != nil {
+				t.Fatalf("Schedule: %v", err)
+			}
+			picked[result.SuggestedHost]++
+		}
+		return picked
+	}
+
+	t.Run("default picks the smallest name among equal nodes", func(t *testing.T) {
+		if got := pickedNodes(t); !reflect.DeepEqual(got, map[string]int{"node-a": 100}) {
+			t.Errorf("got %v, want node-a for every pod", got)
+		}
+	})
+
+	t.Run("WithRandomTieBreak picks every equal node", func(t *testing.T) {
+		got := pickedNodes(t, WithRandomTieBreak(true))
+		if len(got) != 3 {
+			t.Errorf("got %v, want node-a, node-b and node-c all picked", got)
+		}
+	})
 }
 
 func TestSchedulerScheduleOne(t *testing.T) {
@@ -828,6 +876,7 @@ func setupTestScheduler(queuedPodStore *clientcache.FIFO, scache internalcache.C
 		internalcache.NewEmptySnapshot(),
 		[]framework.Extender{},
 		schedulerapi.DefaultPercentageOfNodesToScore,
+		false,
 	)
 
 	errChan := make(chan error, 1)
@@ -1175,6 +1224,7 @@ func TestSchedulerBinding(t *testing.T) {
 				nil,
 				test.extenders,
 				0,
+				false,
 			)
 			sched := Scheduler{
 				Algorithm:      algo,
