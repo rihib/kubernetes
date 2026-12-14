@@ -115,6 +115,7 @@ type genericScheduler struct {
 	nodeInfoSnapshot         *internalcache.Snapshot
 	percentageOfNodesToScore int32
 	nextStartNodeIndex       int
+	randomTieBreak           bool
 }
 
 // snapshot snapshots scheduler cache and node infos for all fit and priority
