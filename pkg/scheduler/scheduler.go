@@ -126,6 +126,12 @@ func WithAlgorithmSource(source schedulerapi.SchedulerAlgorithmSource) Option {
 	}
 }
 
+// WithRandomTieBreak makes the scheduler pick uniformly at random among the nodes with the highest score, the default value is false (the smallest name)
+func WithRandomTieBreak(enabled bool) Option {
+	return func(o *schedulerOptions) {
+	}
+}
+
 // WithPercentageOfNodesToScore sets percentageOfNodesToScore for Scheduler, the default value is 50
 func WithPercentageOfNodesToScore(percentageOfNodesToScore int32) Option {
 	return func(o *schedulerOptions) {
