@@ -91,7 +91,7 @@ type Scheduler struct {
 type schedulerOptions struct {
 	schedulerAlgorithmSource schedulerapi.SchedulerAlgorithmSource
 	percentageOfNodesToScore int32
-	randomTieBreak           bool
+	randomTieBreak           *rand.Rand
 	podInitialBackoffSeconds int64
 	podMaxBackoffSeconds     int64
 	// Contains out-of-tree plugins to be merged with the in-tree registry.
@@ -128,9 +128,9 @@ func WithAlgorithmSource(source schedulerapi.SchedulerAlgorithmSource) Option {
 }
 
 // WithRandomTieBreak makes the scheduler pick uniformly at random among the nodes with the highest score, the default value is false (the smallest name)
-func WithRandomTieBreak(enabled bool) Option {
+func WithRandomTieBreak(rng *rand.Rand) Option {
 	return func(o *schedulerOptions) {
-		o.randomTieBreak = enabled
+		o.randomTieBreak = rng
 	}
 }
 
