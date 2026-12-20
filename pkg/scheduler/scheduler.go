@@ -127,7 +127,7 @@ func WithAlgorithmSource(source schedulerapi.SchedulerAlgorithmSource) Option {
 	}
 }
 
-// WithRandomTieBreak makes the scheduler pick uniformly at random among the nodes with the highest score, the default value is false (the smallest name)
+// WithRandomTieBreak makes the scheduler pick uniformly at random among the nodes with the highest score using rng, the default value is nil (the smallest name)
 func WithRandomTieBreak(rng *rand.Rand) Option {
 	return func(o *schedulerOptions) {
 		o.randomTieBreak = rng

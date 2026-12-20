@@ -203,7 +203,7 @@ func (g *genericScheduler) selectHost(nodeScoreList framework.NodeScoreList) (st
 	}
 	sort.Strings(tied)
 	if g.randomTieBreak != nil {
-		return tied[rand.Intn(len(tied))], nil
+		return tied[g.randomTieBreak.Intn(len(tied))], nil
 	}
 	return tied[0], nil
 }

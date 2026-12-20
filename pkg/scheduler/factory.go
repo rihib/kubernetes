@@ -74,7 +74,7 @@ type Configurator struct {
 
 	// percentageOfNodesToScore specifies percentage of all nodes to score in each scheduling cycle.
 	percentageOfNodesToScore int32
-	// randomTieBreak picks uniformly at random among the nodes with the highest score instead of the smallest name.
+	// randomTieBreak picks uniformly at random among the nodes with the highest score using this source instead of the smallest name (nil).
 	randomTieBreak *rand.Rand
 
 	podInitialBackoffSeconds int64
