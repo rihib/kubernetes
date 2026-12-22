@@ -226,7 +226,6 @@ func TestSchedulerRandomTieBreak(t *testing.T) {
 			})
 		}
 		pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "pod", Namespace: "default", UID: types.UID("pod")}}
-		rand.Seed(1)
 		picked := map[string]int{}
 		for i := 0; i < 100; i++ {
 			result, err := sched.Algorithm.Schedule(context.Background(), sched.Profiles[v1.DefaultSchedulerName], framework.NewCycleState(), pod)
@@ -245,9 +244,30 @@ func TestSchedulerRandomTieBreak(t *testing.T) {
 	})
 
 	t.Run("WithRandomTieBreak picks every equal node", func(t *testing.T) {
-		got := pickedNodes(t, WithRandomTieBreak(true))
+		got := pickedNodes(t, WithRandomTieBreak(rand.New(rand.NewSource(1))))
 		if len(got) != 3 {
 			t.Errorf("got %v, want node-a, node-b and node-c all picked", got)
+		}
+	})
+
+	t.Run("WithRandomTieBreak picks are not changed by draws from the global random source", func(t *testing.T) {
+		quiet := pickedNodes(t, WithRandomTieBreak(rand.New(rand.NewSource(1))))
+		rand.Seed(99)
+		stop := make(chan struct{})
+		defer close(stop)
+		go func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					rand.Intn(10)
+				}
+			}
+		}()
+		noisy := pickedNodes(t, WithRandomTieBreak(rand.New(rand.NewSource(1))))
+		if !reflect.DeepEqual(quiet, noisy) {
+			t.Errorf("picks changed with global draws: %v vs %v", quiet, noisy)
 		}
 	})
 }
@@ -876,7 +896,7 @@ func setupTestScheduler(queuedPodStore *clientcache.FIFO, scache internalcache.C
 		internalcache.NewEmptySnapshot(),
 		[]framework.Extender{},
 		schedulerapi.DefaultPercentageOfNodesToScore,
-		false,
+		nil,
 	)
 
 	errChan := make(chan error, 1)
@@ -1224,7 +1244,7 @@ func TestSchedulerBinding(t *testing.T) {
 				nil,
 				test.extenders,
 				0,
-				false,
+				nil,
 			)
 			sched := Scheduler{
 				Algorithm:      algo,
