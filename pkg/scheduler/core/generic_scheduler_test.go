@@ -21,6 +21,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -267,6 +269,95 @@ func TestSelectHost(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSelectHostTieBreak(t *testing.T) {
+	list := framework.NodeScoreList{
+		{Name: "node-b", Score: 5},
+		{Name: "node-c", Score: 5},
+		{Name: "node-a", Score: 5},
+		{Name: "node-z", Score: 1},
+	}
+	nameOrder := genericScheduler{}
+	randomOrder := func(seed int64) *genericScheduler {
+		return &genericScheduler{randomTieBreak: rand.New(rand.NewSource(seed))}
+	}
+	picks := func(s *genericScheduler, l framework.NodeScoreList, n int, between func()) []string {
+		var out []string
+		for i := 0; i < n; i++ {
+			got, err := s.selectHost(l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, got)
+			if between != nil {
+				between()
+			}
+		}
+		return out
+	}
+
+	t.Run("default picks the smallest name among the highest scores", func(t *testing.T) {
+		for i := 0; i < 100; i++ {
+			got, err := nameOrder.selectHost(list)
+			if err != nil || got != "node-a" {
+				t.Fatalf("got %q, %v; want node-a", got, err)
+			}
+		}
+	})
+
+	t.Run("default does not draw from the global random source", func(t *testing.T) {
+		rand.Seed(5)
+		want := rand.Int()
+		rand.Seed(5)
+		if _, err := nameOrder.selectHost(list); err != nil {
+			t.Fatal(err)
+		}
+		if got := rand.Int(); got != want {
+			t.Errorf("the default selectHost drew from the global random source: next value %d, want %d", got, want)
+		}
+	})
+
+	t.Run("random picks every highest-score node and never a lower-score node", func(t *testing.T) {
+		seen := map[string]int{}
+		for _, got := range picks(randomOrder(42), list, 300, nil) {
+			seen[got]++
+		}
+		if len(seen) != 3 || seen["node-a"] == 0 || seen["node-b"] == 0 || seen["node-c"] == 0 {
+			t.Errorf("want each of node-a, node-b, node-c picked, got %v", seen)
+		}
+	})
+
+	t.Run("random with the same seed gives the same picks", func(t *testing.T) {
+		if a, b := picks(randomOrder(7), list, 20, nil), picks(randomOrder(7), list, 20, nil); !reflect.DeepEqual(a, b) {
+			t.Errorf("same seed gave different picks: %v vs %v", a, b)
+		}
+	})
+
+	t.Run("random picks do not depend on the order of the list", func(t *testing.T) {
+		reversed := framework.NodeScoreList{list[3], list[2], list[1], list[0]}
+		if a, b := picks(randomOrder(7), list, 20, nil), picks(randomOrder(7), reversed, 20, nil); !reflect.DeepEqual(a, b) {
+			t.Errorf("the same seed gave different picks for a reordered list: %v vs %v", a, b)
+		}
+	})
+
+	t.Run("random picks are not changed by other draws from the global random source", func(t *testing.T) {
+		quiet := picks(randomOrder(7), list, 40, nil)
+		noisy := picks(randomOrder(7), list, 40, func() { rand.Intn(1000) })
+		if !reflect.DeepEqual(quiet, noisy) {
+			t.Errorf("draws from the global random source changed the picks: %v vs %v", quiet, noisy)
+		}
+	})
+
+	t.Run("random does not draw from the global random source", func(t *testing.T) {
+		rand.Seed(5)
+		want := rand.Int()
+		rand.Seed(5)
+		picks(randomOrder(7), list, 10, nil)
+		if got := rand.Int(); got != want {
+			t.Errorf("the random selectHost drew from the global random source: next value %d, want %d", got, want)
+		}
+	})
 }
 
 func TestGenericScheduler(t *testing.T) {
@@ -764,6 +855,7 @@ func TestGenericScheduler(t *testing.T) {
 				snapshot,
 				[]framework.Extender{},
 				schedulerapi.DefaultPercentageOfNodesToScore,
+				nil,
 			)
 			informerFactory.Start(ctx.Done())
 			informerFactory.WaitForCacheSync(ctx.Done())
@@ -793,7 +885,7 @@ func makeScheduler(nodes []*v1.Node) *genericScheduler {
 		cache,
 		emptySnapshot,
 		nil,
-		schedulerapi.DefaultPercentageOfNodesToScore)
+		schedulerapi.DefaultPercentageOfNodesToScore, nil)
 	cache.UpdateSnapshot(s.(*genericScheduler).nodeInfoSnapshot)
 	return s.(*genericScheduler)
 }
@@ -1082,7 +1174,7 @@ func TestZeroRequest(t *testing.T) {
 				nil,
 				emptySnapshot,
 				[]framework.Extender{},
-				schedulerapi.DefaultPercentageOfNodesToScore).(*genericScheduler)
+				schedulerapi.DefaultPercentageOfNodesToScore, nil).(*genericScheduler)
 			scheduler.nodeInfoSnapshot = snapshot
 
 			ctx := context.Background()
